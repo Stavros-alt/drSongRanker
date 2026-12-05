@@ -1350,6 +1350,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			"2",
 			"3",
 			"4",
+			"5",
 			"hidden",
 			"duration_30",
 			"duration_20",
@@ -1717,7 +1718,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 			if (
 				state.customLists[name] ||
-				["all", "all_plus", "hidden", "1", "2", "3", "4"].includes(name) ||
+				["all", "all_plus", "hidden", "1", "2", "3", "4", "5"].includes(name) ||
 				name.startsWith("duration_")
 			) {
 				alert("List name already exists or is reserved!");
@@ -3288,12 +3289,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		}
 
 		if (activeList === "hidden") {
-			return songs.filter(
-				(s) =>
-					s.hidden ||
-					(state.currentGame === "deltarune" && s.id > 200) ||
-					(state.currentGame === "undertale_yellow" && s.id > 3000),
-			);
+			return songs.filter((s) => s.hidden);
 		}
 
 		if (activeList === "custom") {
@@ -3320,14 +3316,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			return state.secretsUnlocked ? songs : songs.filter((s) => !s.hidden);
 		}
 		if (filter === "hidden") {
-			return state.secretsUnlocked
-				? songs.filter(
-						(s) =>
-							s.hidden ||
-							(state.currentGame === "deltarune" && s.id > 200) ||
-							(state.currentGame === "undertale_yellow" && s.id > 3000),
-					)
-				: [];
+			return state.secretsUnlocked ? songs.filter((s) => s.hidden) : [];
 		}
 
 		// chapters
