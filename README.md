@@ -68,3 +68,4 @@ No environment variables. To reset, clear these keys or use Settings then Save D
 * Music and IP by Toby Fox
 * TS Underswap by Team Switched
 * Undertale Yellow by Master Sword
+* Unlisted track research by Carcosa

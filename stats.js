@@ -58,8 +58,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 			if (song.id <= 40) return "Ch 1";
 			if (song.id <= 87 || song.id === 38 || song.id === 40) return "Ch 2";
 			if (song.id <= 125) return "Ch 3";
-			if (song.id >= 300) return "Scrapped";
 			if (song.id >= 252 && song.id <= 291) return "Ch 5";
+			if (song.hidden) return "Hidden";
 			return "Ch 4";
 		}
 		if (song.id < 2000) {
@@ -93,7 +93,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 		"Ch 3": "#ff4444",
 		"Ch 4": "#4466ff",
 		"Ch 5": "#ffdd00",
-		Scrapped: "#666666",
+		Hidden: "#666666",
 		Ruins: "#bf44ff",
 		Snowdin: "#44ccff",
 		Waterfall: "#4466ff",
@@ -548,7 +548,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 	/* label order stays chronological per game */
 	const SECTION_ORDER = {
-		DR: ["Ch 1", "Ch 2", "Ch 3", "Ch 4", "Ch 5", "Scrapped"],
+		DR: ["Ch 1", "Ch 2", "Ch 3", "Ch 4", "Ch 5", "Hidden"],
 		UT: ["Ruins", "Snowdin", "Waterfall", "Hotland / CORE", "New Home"],
 		UTY: ["Ruins", "Snowdin", "Dunes", "Wild East", "Steamworks", "New Home"],
 	};
