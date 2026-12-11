@@ -43,7 +43,7 @@
       content="https://stavros-alt.github.io/drSongRanker/Art/funGang.jpeg"
     />
 
-    <link rel="stylesheet" href="style.css?v=nutdealer2" />
+    <link rel="stylesheet" href="style.css?v=filterpanel" />
   </head>
 
   <body>
@@ -163,148 +163,20 @@
             gap: 5px;
           "
         >
-          <select
-            id="main-filter-select"
-            class="filter-btn active"
+          <button
+            id="filter-open-btn"
+            class="filter-btn"
+            title="Open filters"
             style="
-              cursor: pointer;
-              padding-right: 5px;
-              width: auto;
-              flex: 1 1 0;
+              flex: 1 1 auto;
               min-width: 0;
-              max-width: 220px;
-              text-align: center;
+              margin-left: 0;
+              overflow: hidden;
               text-overflow: ellipsis;
             "
           >
-            <option value="all">All Songs (Original)</option>
-            <option value="1">Chapter 1</option>
-            <option value="2">Chapter 2</option>
-            <option value="3">Chapter 3</option>
-            <option value="4">Chapter 4</option>
-            <option
-              value="mix_chapters"
-              style="color: var(--accent-color); font-weight: bold"
-            >
-              Mix Chapters...
-            </option>
-            <optgroup label="TS!Underswap" id="tsus-filters-optgroup">
-              <option value="ruined_home">Ruined Home</option>
-              <option value="stardust_woods">Stardust Woods</option>
-              <option value="koffin_keep">Koffin Keep</option>
-              <option value="starstruck_village">Starstruck Village</option>
-              <option value="crystal_springs">Crystal Springs</option>
-              <option value="extras">Extras</option>
-            </optgroup>
-            <optgroup label="Filter by Length">
-              <option value="duration_30">Hide songs < 30s</option>
-              <option value="duration_20">Hide songs < 20s</option>
-              <option value="duration_10">Hide songs < 10s</option>
-            </optgroup>
-            <optgroup label="Custom Lists" id="custom-lists-optgroup">
-              <!-- js populates this -->
-            </optgroup>
-          </select>
-          <button
-            id="edit-list-btn"
-            class="filter-btn"
-            title="Edit current custom list"
-            style="margin-left: 0; flex-shrink: 0; display: none"
-          >
-            ✎ Edit
+            Filter: All Songs
           </button>
-          <button
-            id="create-list-btn"
-            class="filter-btn"
-            title="Create a custom playlist. Pick any songs across chapters or games"
-            style="margin-left: 0; flex-shrink: 0"
-          >
-            + Custom List
-          </button>
-          <div
-            style="
-              position: relative;
-              margin-left: 0;
-              flex-shrink: 0;
-              display: flex;
-              align-items: center;
-            "
-          >
-            <button
-              id="filter-help-btn"
-              class="filter-btn"
-              aria-label="How filtering works"
-              title="How filtering works"
-              style="
-                width: 26px;
-                min-width: 26px;
-                height: 26px;
-                padding: 0;
-                border-radius: 50%;
-                font-weight: 700;
-                line-height: 1;
-                color: #aaa;
-                border-color: #555;
-              "
-            >
-              ?
-            </button>
-            <div
-              id="filter-help-tooltip"
-              role="tooltip"
-              style="
-                display: none;
-                position: fixed;
-                z-index: 9999;
-                width: 300px;
-                max-width: calc(100vw - 20px);
-                background: #111;
-                border: 2px solid #fff;
-                padding: 14px;
-                font-size: 0.78em;
-                line-height: 1.5;
-                color: #ccc;
-                text-align: left;
-                box-shadow: 4px 4px 0 #000;
-              "
-            >
-              <div style="color: #fff; font-weight: 700; margin-bottom: 6px">
-                How to filter
-              </div>
-              <div style="margin-bottom: 8px">
-                <strong style="color: var(--accent-color)"
-                  >Mix Chapters...</strong
-                >
-                combines Deltarune chapters.
-                <strong style="color: var(--accent-color)"
-                  >Mix Franchises...</strong
-                >
-                and
-                <strong style="color: var(--accent-color)"
-                  >Mix DR Chapters...</strong
-                >
-                in Combined mode combine games.
-              </div>
-              <div style="margin-bottom: 8px">
-                For any exact mix use <strong>+ Custom List</strong> next to the
-                filter.
-              </div>
-              <div
-                style="
-                  border-top: 1px solid #333;
-                  padding-top: 8px;
-                  margin-top: 8px;
-                  color: #888;
-                  font-size: 0.92em;
-                "
-              >
-                <strong style="color: #fff">Combined mode:</strong> click the
-                <strong style="color: #fff">VS</strong> in the center three
-                times quickly to unlock it. It is very buggy and very
-                unfinished, so use it at your own risk.
-              </div>
-            </div>
-          </div>
         </div>
 
         <div class="search-container">
@@ -717,6 +589,19 @@
         <div class="modal-actions">
           <button id="apply-game-mix-btn" class="action-btn">Apply Mix</button>
           <button id="cancel-game-mix-btn" class="action-btn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="filter-modal" class="modal">
+      <div
+        class="modal-content"
+        style="max-width: 430px; width: 95%; text-align: left"
+      >
+        <h2>FILTER</h2>
+        <div id="filter-panel-body"></div>
+        <div class="modal-actions">
+          <button id="close-filter-btn" class="action-btn">Done</button>
         </div>
       </div>
     </div>
@@ -1581,7 +1466,7 @@
     <script src="uty_song_data.js"></script>
     <script src="tsus_song_data.js"></script>
     <script src="cursor.js"></script>
-    <script src="app.js?v=jingle20"></script>
+    <script src="app.js?v=filterpanel"></script>
     <script>
       // konami code
       const konamiCode = [
@@ -1658,45 +1543,6 @@
         // optional: maybe close settings?nah.
       });
 
-      // filter help tooltip
-      const filterHelpBtn = document.getElementById("filter-help-btn");
-      const filterHelpTip = document.getElementById("filter-help-tooltip");
-      if (filterHelpBtn && filterHelpTip) {
-        function positionFilterTip() {
-          const rect = filterHelpBtn.getBoundingClientRect();
-          const tipWidth = 300;
-          let left = rect.left + rect.width / 2 - tipWidth / 2;
-          left = Math.max(
-            10,
-            Math.min(left, window.innerWidth - tipWidth - 10),
-          );
-          filterHelpTip.style.left = left + "px";
-          filterHelpTip.style.top = rect.bottom + 8 + "px";
-        }
-        filterHelpBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const isHidden =
-            filterHelpTip.style.display === "none" ||
-            filterHelpTip.style.display === "";
-          if (isHidden) {
-            positionFilterTip();
-            filterHelpTip.style.display = "block";
-          } else {
-            filterHelpTip.style.display = "none";
-          }
-        });
-        document.addEventListener("click", (e) => {
-          if (!filterHelpTip.contains(e.target) && e.target !== filterHelpBtn) {
-            filterHelpTip.style.display = "none";
-          }
-        });
-        document.addEventListener("keydown", (e) => {
-          if (e.key === "Escape") filterHelpTip.style.display = "none";
-        });
-        window.addEventListener("resize", () => {
-          if (filterHelpTip.style.display === "block") positionFilterTip();
-        });
-      }
     </script>
   </body>
 </html>

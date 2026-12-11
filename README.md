@@ -22,13 +22,12 @@ Supabase is only needed for global stats. Without keys the ranker still works lo
 
 All state is in localStorage.
 
-* `drSongRankerGlobalState` global UI prefs, current game, theme, which franchises and DR chapters are enabled for Combined, leaderboard visibility, cursor settings
+* `drSongRankerGlobalState` global UI prefs, current game, theme, leaderboard visibility, cursor settings
 * `drSongRankerState` Deltarune ratings
 * `utSongRankerState` Undertale ratings
 * `utySongRankerState` Undertale Yellow ratings
 * `tsusSongRankerState` TS Underswap ratings
-* `combinedSongRankerState` Combined mode ratings
-* `drSongRankerCustomLists` custom playlists created with + Custom List
+* `drSongRankerCustomLists` custom playlists
 * `drSongRankerSecretsUnlocked` hidden tracks toggle
 * `drSongRankerStatsMode` stats page score mode, elo or centrality
 * `drSongRankerStatsHideHidden` stats page hidden tracks filter
@@ -38,16 +37,15 @@ No environment variables. To reset, clear these keys or use Settings then Save D
 
 ## Usage
 
-1. Pick a game at the top. Deltarune is default. Combined is hidden, click VS three times quickly to unlock it.
+1. Pick a game at the top. Deltarune is default.
 2. Choose a song. Use Preview and Play Full to listen, Skip to pass, Undo to revert the last vote.
-3. Filter the pool with the dropdown. Use Mix Chapters to combine chapters, Mix Franchises and Mix DR Chapters in Combined mode to mix games, or + Custom List to pick exact songs.
+3. Open Filter to pick chapters, areas, mixes, hidden tracks, felfeb versions, song length, or a custom list. Mix Chapters combines chapters.
 4. Toggle My Rank and Global to switch between personal and community ordering. Global can be Elo or Centrality.
 5. Search, play, or export the list as text, M3U, or MP3 zip.
 
 ## Notes and Known Issues
 
-* Combined mode is very buggy and very unfinished, use it at your own risk. Ratings there are separate from per game ratings.
-* Felfeb lyrical versions have about a 10 percent chance to play in Deltarune, Undertale, and Combined. Disable in Settings.
+* Felfeb lyrical versions have about a 10 percent chance to play in Deltarune and Undertale. Disable in Settings.
 * Mobile layout works but the two column view is cramped. Desktop is better.
 * Previews stream files from the soundtrack folders. Slow connections can hang.
 * Supabase handles only global comparisons and community rankings. Personal data never leaves the browser.

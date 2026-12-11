@@ -13,7 +13,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	// DOM cache
 	const mainTitle = document.getElementById("main-title");
-	const mainFilterSelect = document.getElementById("main-filter-select");
+	const filterOpenBtn = document.getElementById("filter-open-btn");
+	const filterModal = document.getElementById("filter-modal");
+	const filterPanelBody = document.getElementById("filter-panel-body");
+	const closeFilterBtn = document.getElementById("close-filter-btn");
 	const drToggle = document.getElementById("dr-toggle");
 	const combinedToggle = document.getElementById("combined-toggle");
 	const utToggle = document.getElementById("ut-toggle");
@@ -66,7 +69,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	const weirdRouteJingle = document.getElementById("weird-route-jingle");
 	const previewBtns = document.querySelectorAll(".preview-btn");
 	const fullPlayBtns = document.querySelectorAll(".full-play-btn");
-	const editListBtn = document.getElementById("edit-list-btn");
 	const chapterMixModal = document.getElementById("chapter-mix-modal");
 	const applyMixBtn = document.getElementById("apply-mix-btn");
 	const cancelMixBtn = document.getElementById("cancel-mix-btn");
@@ -152,12 +154,10 @@ document.addEventListener("DOMContentLoaded", () => {
 		"custom-checklist-container",
 	);
 	const newListInput = document.getElementById("new-list-name");
-	const createListBtn = document.getElementById("create-list-btn");
 	const listEditorUi = document.getElementById("list-editor-ui");
 	const editingListTitle = document.getElementById("editing-list-title");
 
 	const secretLink = document.getElementById("secret-stats-link");
-	const hiddenTab = document.getElementById("hidden-filter-btn");
 
 	const gameMixModal = document.getElementById("game-mix-modal");
 	const applyGameMixBtn = document.getElementById("apply-game-mix-btn");
@@ -524,6 +524,9 @@ document.addEventListener("DOMContentLoaded", () => {
 		history: null,
 		secretsUnlocked: false,
 		activeRankerList: "all",
+		hiddenMode: "off",
+		felfebOnly: false,
+		minDuration: 0,
 		customLists: {},
 		currentCustomListName: null,
 		boostedSongId: null,
@@ -1220,6 +1223,30 @@ document.addEventListener("DOMContentLoaded", () => {
 			state.comparisons = parsed.comparisons || 0;
 			state.history = parsed.history || null;
 			state.activeRankerList = parsed.activeRankerList || "all";
+			// legacy saves hold one merged filter value
+			if (parsed.hiddenMode !== undefined) {
+				state.hiddenMode = parsed.hiddenMode || "off";
+				state.felfebOnly = !!parsed.felfebOnly;
+				state.minDuration = parsed.minDuration || 0;
+			} else if (state.activeRankerList === "all_plus") {
+				state.activeRankerList =
+					state.currentGame === "combined" ? "combined_all" : "all";
+				state.hiddenMode = "include";
+			} else if (state.activeRankerList === "hidden") {
+				state.activeRankerList =
+					state.currentGame === "combined" ? "combined_all" : "all";
+				state.hiddenMode = "only";
+			} else if (state.activeRankerList === "felfeb") {
+				state.activeRankerList =
+					state.currentGame === "combined" ? "combined_all" : "all";
+				state.felfebOnly = true;
+			} else if (state.activeRankerList.startsWith("duration_")) {
+				state.minDuration =
+					parseInt(state.activeRankerList.split("_")[1]) || 0;
+				state.activeRankerList =
+					state.currentGame === "combined" ? "combined_all" : "all";
+			}
+			if (state.hiddenMode !== "off") state.secretsUnlocked = true;
 			// don't overwrite if already loaded
 			if (
 				Object.keys(state.customLists).length === 0 &&
@@ -1337,100 +1364,50 @@ document.addEventListener("DOMContentLoaded", () => {
 			state.comparisons = 0;
 			state.history = null;
 			state.activeRankerList = "all";
+			state.hiddenMode = "off";
+			state.felfebOnly = false;
+			state.minDuration = 0;
 			state.boostedSongId = null;
 		}
 
-		populateCustomDropdown();
+		refreshFilterUI();
 
-		// validation.
-		const drValid = [
-			"all",
-			"all_plus",
-			"1",
-			"2",
-			"3",
-			"4",
-			"5",
-			"hidden",
-			"duration_30",
-			"duration_20",
-			"duration_10",
-			"felfeb",
-		];
-		const utValid = [
-			"all",
-			"all_plus",
-			"1",
-			"2",
-			"3",
-			"4",
-			"5",
-			"hidden",
-			"duration_30",
-			"duration_20",
-			"duration_10",
-			"felfeb",
-		];
-		const utyValid = [
-			"all",
-			"all_plus",
-			"ruins",
-			"snowdin",
-			"dunes",
-			"wild_east",
-			"steamworks",
-			"new_home",
-			"hidden",
-			"duration_30",
-			"duration_20",
-			"duration_10",
-		];
-		const tsusValid = [
-			"all",
-			"all_plus",
-			"ruined_home",
-			"stardust_woods",
-			"koffin_keep",
-			"starstruck_village",
-			"crystal_springs",
-			"extras",
-			"hidden",
-			"duration_30",
-			"duration_20",
-			"duration_10",
-		];
-		let validLists =
-			state.currentGame === "deltarune"
-				? drValid
-				: state.currentGame === "undertale"
-					? utValid
-					: state.currentGame === "uty"
-						? utyValid
-						: tsusValid;
-		if (state.currentGame === "combined") {
-			validLists = Array.from(
-				new Set([
-					...drValid,
-					...utValid,
-					...utyValid,
-					...tsusValid,
-					"combined_all",
-					"felfeb",
-				]),
-			);
+		// validation covers scope only
+		const scopeValid =
+			state.activeRankerList === "all" ||
+			state.activeRankerList === "combined_all" ||
+			["1", "2", "3", "4", "5"].includes(state.activeRankerList) ||
+			[
+				"ruins",
+				"snowdin",
+				"dunes",
+				"wild_east",
+				"steamworks",
+				"new_home",
+				"ruined_home",
+				"stardust_woods",
+				"koffin_keep",
+				"starstruck_village",
+				"crystal_springs",
+				"extras",
+			].includes(state.activeRankerList) ||
+			state.activeRankerList.startsWith("mix_") ||
+			!!state.customLists[state.activeRankerList];
+		if (!scopeValid) {
+			state.activeRankerList =
+				state.currentGame === "combined" ? "combined_all" : "all";
 		}
-
+		if (state.currentGame === "combined" && state.activeRankerList === "all") {
+			state.activeRankerList = "combined_all";
+		}
 		if (
-			!validLists.includes(state.activeRankerList) &&
-			!state.customLists[state.activeRankerList]
+			state.currentGame !== "combined" &&
+			state.activeRankerList === "combined_all"
 		) {
 			state.activeRankerList = "all";
-			currentChapterFilter = "all";
-			if (mainFilterSelect) mainFilterSelect.value = "all";
-		} else {
-			currentChapterFilter = state.activeRankerList;
-			if (mainFilterSelect) mainFilterSelect.value = state.activeRankerList;
 		}
+		currentChapterFilter = state.activeRankerList;
+		refreshFilterUI();
 
 		// force duplicates prevention on for legacy saves
 		if (!localStorage.getItem("drSongRankerPreventDuplicatesForcedOn_v2")) {
@@ -1590,13 +1567,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	function checkSecretsGlobal() {
 		const unlocked =
-			localStorage.getItem("drSongRankerSecretsUnlocked") === "true";
+			localStorage.getItem("drSongRankerSecretsUnlocked") === "true" ||
+			state.hiddenMode !== "off";
 		state.secretsUnlocked = unlocked;
 		if (secretLink) {
 			secretLink.style.display = unlocked ? "inline-block" : "none";
-		}
-		if (hiddenTab) {
-			hiddenTab.style.display = unlocked ? "inline-block" : "none";
 		}
 	}
 	checkSecretsGlobal();
@@ -1707,49 +1682,43 @@ document.addEventListener("DOMContentLoaded", () => {
 				state.customLists = {}; // init empty if nothing exists
 			}
 		}
-		populateCustomDropdown();
+		refreshFilterUI();
 	}
 	loadCustomLists();
 
-	if (createListBtn) {
-		createListBtn.addEventListener("click", () => {
-			const name = prompt("Enter a name for your new custom list:");
-			if (!name) return;
+	function createCustomList() {
+		const name = prompt("Enter a name for your new custom list:");
+		if (!name) return;
 
-			if (
-				state.customLists[name] ||
-				["all", "all_plus", "hidden", "1", "2", "3", "4", "5"].includes(name) ||
-				name.startsWith("duration_")
-			) {
-				alert("List name already exists or is reserved!");
-				return;
-			}
+		const reserved = [
+			"all",
+			"combined_all",
+			"all_plus",
+			"hidden",
+			"felfeb",
+			"1",
+			"2",
+			"3",
+			"4",
+			"5",
+			...AREA_FILTERS,
+		];
+		if (
+			state.customLists[name] ||
+			reserved.includes(name) ||
+			name.startsWith("duration_") ||
+			name.startsWith("mix_")
+		) {
+			alert("List name already exists or is reserved!");
+			return;
+		}
 
-			state.customLists[name] = [];
-			state.currentCustomListName = name;
-			saveListsToStorage();
-
-			populateCustomDropdown(); // make sure dropdown has it
-
-			// auto select.
-			if (mainFilterSelect) {
-				mainFilterSelect.value = name;
-				mainFilterSelect.dispatchEvent(new Event("change"));
-			}
-
-			// open the editor.
-			showListEditor(name);
-		});
-	}
-
-	if (editListBtn) {
-		editListBtn.addEventListener("click", () => {
-			const currentObj = mainFilterSelect;
-			if (currentObj && state.customLists[currentObj.value]) {
-				state.currentCustomListName = currentObj.value;
-				showListEditor(currentObj.value);
-			}
-		});
+		state.customLists[name] = [];
+		state.currentCustomListName = name;
+		saveListsToStorage();
+		refreshFilterUI();
+		setFilterScope(name);
+		showListEditor(name);
 	}
 
 	function showListEditor(name) {
@@ -1912,6 +1881,7 @@ document.addEventListener("DOMContentLoaded", () => {
 				displayRankings();
 			}
 		}
+		refreshFilterUI();
 	});
 
 	deleteListBtn.addEventListener("click", () => {
@@ -1925,14 +1895,8 @@ document.addEventListener("DOMContentLoaded", () => {
 		// hide modal
 		customRankerModal.style.display = "none";
 
-		// refresh dropdown
-		populateCustomDropdown();
-
-		// reset selection to 'all'
-		if (mainFilterSelect) {
-			mainFilterSelect.value = "all";
-			mainFilterSelect.dispatchEvent(new Event("change"));
-		}
+		// back to the default scope
+		setFilterScope(state.currentGame === "combined" ? "combined_all" : "all");
 	});
 
 	function populateCustomChecklist(selectedIds = []) {
@@ -2008,7 +1972,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	// felfeb accessors
 	function isFelfebRanker() {
-		return state.activeRankerList === "felfeb";
+		return !!state.felfebOnly;
 	}
 
 	function getRating(song) {
@@ -2027,22 +1991,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	function getFilteredSongs() {
 		const query = rankingSearch.value.toLowerCase();
-		const filter = state.activeRankerList;
+		const scope = state.activeRankerList;
 
 		let pool = state.songs;
 
-		if (filter === "all" || filter === "combined_all") {
-			// normal OST only. no secrets.
-			pool = pool.filter((s) => !s.hidden);
-		} else if (filter === "all_plus") {
-			// show me everything (if unlocked)
-			return state.secretsUnlocked ? pool : pool.filter((s) => !s.hidden);
-		} else if (["1", "2", "3", "4", "5"].includes(filter)) {
-			const ch = parseInt(filter);
-			return pool.filter(
-				(s) =>
-					(!s.hidden || state.secretsUnlocked) && getChaptersForSong(s).includes(ch),
-			);
+		if (scope === "all" || scope === "combined_all") {
+			// every song in scope. hidden mode decides below.
+		} else if (["1", "2", "3", "4", "5"].includes(scope)) {
+			const ch = parseInt(scope);
+			pool = pool.filter((s) => getChaptersForSong(s).includes(ch));
 		} else if (
 			[
 				"ruins",
@@ -2057,44 +2014,40 @@ document.addEventListener("DOMContentLoaded", () => {
 				"starstruck_village",
 				"crystal_springs",
 				"extras",
-			].includes(filter)
+			].includes(scope)
 		) {
-			return pool.filter(
-				(s) =>
-					(!s.hidden || state.secretsUnlocked) &&
-					getChaptersForSong(s).includes(filter),
+			pool = pool.filter((s) => getChaptersForSong(s).includes(scope));
+		} else if (scope.startsWith("mix_")) {
+			const chapters = scope.replace("mix_", "").split("_").map(Number);
+			pool = pool.filter((s) =>
+				getChaptersForSong(s).some((ch) => chapters.includes(ch)),
 			);
-		} else if (filter.startsWith("duration_")) {
-			const limit = parseInt(filter.split("_")[1]);
-			// filter out songs shorter than the limit
-			return pool.filter(
-				(s) =>
-					(!s.hidden || state.secretsUnlocked) && s.duration && s.duration >= limit,
-			);
-		} else if (filter === "felfeb") {
-			// only songs with felfeb versions. the musical lives on.
-			return pool.filter(
-				(s) => s.felfebFile && (!s.hidden || state.secretsUnlocked),
-			);
-		} else if (filter === "hidden") {
-			return state.secretsUnlocked ? pool.filter((s) => s.hidden) : [];
-		} else if (filter.startsWith("mix_")) {
-			// "mix_1_2_3" becomes [1, 2, 3]
-			const chapters = filter.replace("mix_", "").split("_").map(Number);
-			return pool.filter((s) => {
-				if (s.hidden && !state.secretsUnlocked) return false;
-				const songChapters = getChaptersForSong(s);
-				return songChapters.some((ch) => chapters.includes(ch));
-			});
 		} else {
-			// assuming it's a custom list name
-			const ids = state.customLists[filter] || [];
-			return pool.filter(
-				(s) => ids.includes(s.id) && (!s.hidden || state.secretsUnlocked),
+			// custom list name
+			const ids = state.customLists[scope] || [];
+			pool = pool.filter((s) => ids.includes(s.id));
+		}
+
+		if (state.hiddenMode === "only") {
+			pool = pool.filter((s) => s.hidden);
+		} else if (state.hiddenMode === "off") {
+			pool = pool.filter((s) => !s.hidden);
+		}
+		if (state.felfebOnly) {
+			pool = pool.filter((s) => s.felfebFile);
+		}
+		if (state.minDuration > 0) {
+			pool = pool.filter(
+				(s) => s.duration && s.duration >= state.minDuration,
 			);
 		}
 
-		return pool.filter((s) => s.name.toLowerCase().includes(query));
+		// search applies to the matchup pool in the all scope only
+		if (scope === "all" || scope === "combined_all") {
+			pool = pool.filter((s) => s.name.toLowerCase().includes(query));
+		}
+
+		return pool;
 	}
 
 	function getChaptersForSong(song) {
@@ -2143,11 +2096,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	function presentNewPair() {
 		const pool = getFilteredSongs();
-		// hidden mode skips the lock check below.
-		let availableSongs = pool;
-		if (state.activeRankerList !== "hidden") {
-			availableSongs = pool.filter((s) => !s.hidden || state.secretsUnlocked);
-		}
+		const availableSongs = pool;
 
 		if (!availableSongs || availableSongs.length < 2) {
 			songAName.textContent = "NOT ENOUGH SONGS";
@@ -3281,58 +3230,15 @@ document.addEventListener("DOMContentLoaded", () => {
 		}
 	}
 
-	function filterSongsByActiveList(songs) {
-		const activeList = state.activeRankerList;
-		if (activeList === "all") {
-			// prevent hidden songs from showing in All
-			return songs.filter((s) => !s.hidden);
-		}
-
-		if (activeList === "hidden") {
-			return songs.filter((s) => s.hidden);
-		}
-
-		if (activeList === "custom") {
-			const customSelection = JSON.parse(
-				localStorage.getItem("drSongRankerCustomSelection") || "[]",
-			);
-			return songs.filter((s) => customSelection.includes(s.id));
-		}
-
-		const ch = parseInt(activeList);
-		return songs.filter((s) => {
-			const chapters = getChaptersForSong(s);
-			return chapters.includes(ch);
-		});
-	}
-
 	function filterSongsByChapter(songs, filter) {
-		const pool = songs;
+		let pool = songs;
 
 		if (filter === "all" || filter === "combined_all") {
-			return pool.filter((s) => !s.hidden);
-		}
-		if (filter === "all_plus") {
-			return state.secretsUnlocked ? songs : songs.filter((s) => !s.hidden);
-		}
-		if (filter === "hidden") {
-			return state.secretsUnlocked ? songs.filter((s) => s.hidden) : [];
-		}
-
-		// chapters
-		if (["1", "2", "3", "4", "5"].includes(filter)) {
+			// every song in scope. hidden mode decides below.
+		} else if (["1", "2", "3", "4", "5"].includes(filter)) {
 			const ch = parseInt(filter);
-			return songs.filter((s) => {
-				const visible = !s.hidden || state.secretsUnlocked;
-				if (!visible) return false;
-
-				const chapters = getChaptersForSong(s);
-				return chapters.includes(ch);
-			});
-		}
-
-		// locations/regions (UTY and TS!Underswap)
-		if (
+			pool = pool.filter((s) => getChaptersForSong(s).includes(ch));
+		} else if (
 			[
 				"ruins",
 				"snowdin",
@@ -3348,43 +3254,33 @@ document.addEventListener("DOMContentLoaded", () => {
 				"extras",
 			].includes(filter)
 		) {
-			return songs.filter((s) => {
-				const visible = !s.hidden || state.secretsUnlocked;
-				if (!visible) return false;
-				const chapters = getChaptersForSong(s);
-				return chapters.includes(filter);
-			});
-		}
-
-		if (filter.startsWith("duration_")) {
-			const limit = parseInt(filter.split("_")[1]);
-			return songs.filter(
-				(s) =>
-					(!s.hidden || state.secretsUnlocked) && s.duration && s.duration >= limit,
-			);
-		}
-
-		if (filter === "felfeb") {
-			return songs.filter(
-				(s) => s.felfebFile && (!s.hidden || state.secretsUnlocked),
-			);
-		}
-
-		if (filter.startsWith("mix_")) {
+			pool = pool.filter((s) => getChaptersForSong(s).includes(filter));
+		} else if (filter.startsWith("mix_")) {
 			const chapters = filter.replace("mix_", "").split("_").map(Number);
-			return songs.filter((s) => {
-				const visible = !s.hidden || state.secretsUnlocked;
-				if (!visible) return false;
-				const songChapters = getChaptersForSong(s);
-				return songChapters.some((ch) => chapters.includes(ch));
-			});
+			pool = pool.filter((s) =>
+				getChaptersForSong(s).some((ch) => chapters.includes(ch)),
+			);
+		} else {
+			// custom lists
+			const ids = state.customLists[filter] || [];
+			pool = pool.filter((s) => ids.includes(s.id));
 		}
 
-		// custom lists
-		const ids = state.customLists[filter] || [];
-		return songs.filter(
-			(s) => ids.includes(s.id) && (!s.hidden || state.secretsUnlocked),
-		);
+		if (state.hiddenMode === "only") {
+			pool = pool.filter((s) => s.hidden);
+		} else if (state.hiddenMode === "off") {
+			pool = pool.filter((s) => !s.hidden);
+		}
+		if (state.felfebOnly) {
+			pool = pool.filter((s) => s.felfebFile);
+		}
+		if (state.minDuration > 0) {
+			pool = pool.filter(
+				(s) => s.duration && s.duration >= state.minDuration,
+			);
+		}
+
+		return pool;
 	}
 
 	function setBoostedSong(id) {
@@ -3673,7 +3569,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			loadState();
 			applySpecialTheme(state.currentGame);
 			saveState(); // save new currentGame to globalState
-			updateMainFilterOptions();
+			refreshFilterUI();
 			updateProgress();
 			presentNewPair();
 			fetchAndDisplayAllTimeStats();
@@ -3692,7 +3588,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			loadState();
 			applySpecialTheme(state.currentGame);
 			saveState(); // save new currentGame to globalState
-			updateMainFilterOptions();
+			refreshFilterUI();
 			updateProgress();
 			presentNewPair();
 			fetchAndDisplayAllTimeStats();
@@ -3750,11 +3646,10 @@ document.addEventListener("DOMContentLoaded", () => {
 				mainTitle.textContent = "DELTARUNE VS UNDERTALE VS UTY: WHICH IS BETTER?";
 			currentChapterFilter = "combined_all";
 			state.activeRankerList = "combined_all";
-			if (mainFilterSelect) mainFilterSelect.value = "combined_all";
 			loadState();
 			applySpecialTheme(state.currentGame);
 			saveState();
-			updateMainFilterOptions();
+			refreshFilterUI();
 			updateProgress();
 			presentNewPair();
 			fetchAndDisplayAllTimeStats();
@@ -3772,7 +3667,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			loadState();
 			applySpecialTheme(state.currentGame);
 			saveState();
-			updateMainFilterOptions();
+			refreshFilterUI();
 			updateProgress();
 			presentNewPair();
 			fetchAndDisplayAllTimeStats();
@@ -3790,7 +3685,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			loadState();
 			applySpecialTheme(state.currentGame);
 			saveState();
-			updateMainFilterOptions();
+			refreshFilterUI();
 			updateProgress();
 			presentNewPair();
 			fetchAndDisplayAllTimeStats();
@@ -3799,173 +3694,297 @@ document.addEventListener("DOMContentLoaded", () => {
 		});
 	}
 
-	function updateMainFilterOptions() {
-		if (!mainFilterSelect) return;
+	// filter panel. scope picks one list, the rest are independent axes.
+	const AREA_FILTERS = [
+		"ruins",
+		"snowdin",
+		"dunes",
+		"wild_east",
+		"steamworks",
+		"new_home",
+		"ruined_home",
+		"stardust_woods",
+		"koffin_keep",
+		"starstruck_village",
+		"crystal_springs",
+		"extras",
+	];
 
-		let html = "";
-
+	function scopeOptionsForGame() {
 		if (state.currentGame === "combined") {
-			const franchises = [];
-			if (state.selectedFranchises.includes("deltarune")) franchises.push("DR");
-			if (state.selectedFranchises.includes("undertale")) franchises.push("UT");
-			if (state.selectedFranchises.includes("uty")) franchises.push("UTY");
-			if (state.selectedFranchises.includes("tsus")) franchises.push("TS!US");
-
-			const mixLabel =
-				franchises.length > 0 ? franchises.join(" + ") : "Empty Mix";
-			html += `<option value="combined_all">All Games (${mixLabel})</option>`;
-			html += `<option value="mix_games" style="color: var(--accent-color); font-weight: bold;">Mix Franchises...</option>`;
-			if (state.selectedFranchises.includes("deltarune")) {
-				html += `<option value="mix_dr_chapters" style="color: var(--accent-color); font-weight: bold;">Mix DR Chapters...</option>`;
-			}
-		} else {
-			html += `<option value="all">All Songs (Original)</option>`;
+			return [{ val: "combined_all", text: "All Games" }];
 		}
-
+		const allText =
+			state.currentGame === "deltarune"
+				? "All Songs (Original)"
+				: state.currentGame === "uty"
+					? "All Songs (UTY)"
+					: "All Songs";
 		if (state.currentGame === "deltarune") {
-			html += `
-                <option value="1">Chapter 1</option>
-                <option value="2">Chapter 2</option>
-                <option value="3">Chapter 3</option>
-                <option value="4">Chapter 4</option>
-                <option value="5">Chapter 5</option>
-                <option value="mix_chapters" style="color: var(--accent-color); font-weight: bold;">Mix Chapters...</option>
-            `;
-		} else if (state.currentGame === "undertale") {
-			html += `
-                <option value="1">Ruins</option>
-                <option value="2">Snowdin</option>
-                <option value="3">Waterfall</option>
-                <option value="4">Hotland/CORE</option>
-                <option value="5">New Home</option>
-            `;
-		} else if (state.currentGame === "uty") {
-			html += `
-                <optgroup label="Undertale Yellow">
-                    <option value="ruins">Ruins</option>
-                    <option value="snowdin">Snowdin</option>
-                    <option value="dunes">Dunes</option>
-                    <option value="wild_east">Wild East</option>
-                    <option value="steamworks">Steamworks</option>
-                    <option value="new_home">New Home</option>
-                </optgroup>
-            `;
-		} else if (state.currentGame === "tsus") {
-			html += `
-                <optgroup label="TS!Underswap">
-                    <option value="ruined_home">Ruined Home</option>
-                    <option value="stardust_woods">Stardust Woods</option>
-                    <option value="koffin_keep">Koffin Keep</option>
-                    <option value="starstruck_village">Starstruck Village</option>
-                    <option value="crystal_springs">Crystal Springs</option>
-                    <option value="extras">Extras</option>
-                </optgroup>
-            `;
+			return [
+				{ val: "all", text: allText },
+				{ val: "1", text: "Chapter 1" },
+				{ val: "2", text: "Chapter 2" },
+				{ val: "3", text: "Chapter 3" },
+				{ val: "4", text: "Chapter 4" },
+				{ val: "5", text: "Chapter 5" },
+			];
 		}
-
-		// hidden filter. only if secrets are unlocked.
-		if (state.secretsUnlocked) {
-			html += `<option value="all_plus">All + Hidden</option>`;
-			html += `<option value="hidden">Hidden Tracks Only</option>`;
+		if (state.currentGame === "undertale") {
+			return [
+				{ val: "all", text: allText },
+				{ val: "1", text: "Ruins" },
+				{ val: "2", text: "Snowdin" },
+				{ val: "3", text: "Waterfall" },
+				{ val: "4", text: "Hotland / CORE" },
+				{ val: "5", text: "New Home" },
+			];
 		}
-
-		// felfeb. if applicable.
-		if (
-			state.currentGame === "deltarune" ||
-			state.currentGame === "undertale" ||
-			state.currentGame === "combined"
-		) {
-			html += `<option value="felfeb">Felfeb Versions</option>`;
+		if (state.currentGame === "uty") {
+			return [
+				{ val: "all", text: allText },
+				{ val: "ruins", text: "Ruins" },
+				{ val: "snowdin", text: "Snowdin" },
+				{ val: "dunes", text: "Dunes" },
+				{ val: "wild_east", text: "Wild East" },
+				{ val: "steamworks", text: "Steamworks" },
+				{ val: "new_home", text: "New Home" },
+			];
 		}
-
-		html += `
-            <optgroup label="Filter by Length">
-                <option value="duration_30">Hide songs < 30s</option>
-                <option value="duration_20">Hide songs < 20s</option>
-                <option value="duration_10">Hide songs < 10s</option>
-            </optgroup>
-            <optgroup label="Custom Lists" id="custom-lists-optgroup">
-            </optgroup>
-        `;
-
-		mainFilterSelect.innerHTML = html;
-
-		// restore custom lists
-		const customOptgroup = document.getElementById("custom-lists-optgroup");
-		if (customOptgroup) {
-			Object.keys(state.customLists).forEach((listName) => {
-				const opt = document.createElement("option");
-				opt.value = listName;
-				opt.textContent = listName;
-				customOptgroup.appendChild(opt);
-			});
-		}
-
-		// restore selection or fallback
-		const currentFilter = state.activeRankerList;
-		const allOptionValues = Array.from(mainFilterSelect.options).map(
-			(o) => o.value,
-		);
-		if (allOptionValues.includes(currentFilter)) {
-			mainFilterSelect.value = currentFilter;
-			currentChapterFilter = currentFilter;
-		} else {
-			// combined_all doesn't exist outside combined mode, so fall back
-			const defaultVal = state.currentGame === "combined" ? "combined_all" : "all";
-			mainFilterSelect.value = defaultVal;
-			currentChapterFilter = defaultVal;
-			state.activeRankerList = defaultVal;
-		}
+		return [
+			{ val: "all", text: allText },
+			{ val: "ruined_home", text: "Ruined Home" },
+			{ val: "stardust_woods", text: "Stardust Woods" },
+			{ val: "koffin_keep", text: "Koffin Keep" },
+			{ val: "starstruck_village", text: "Starstruck Village" },
+			{ val: "crystal_springs", text: "Crystal Springs" },
+			{ val: "extras", text: "Extras" },
+		];
 	}
 
-	if (mainFilterSelect) {
-		mainFilterSelect.addEventListener("change", (e) => {
-			const val = e.target.value;
+	function scopeLabel(val) {
+		if (val.startsWith("mix_")) {
+			const chapters = val.replace("mix_", "").split("_");
+			return `Mixed: Ch ${chapters.join(" + ")}`;
+		}
+		if (val === "combined_all") {
+			const names = {
+				deltarune: "DR",
+				undertale: "UT",
+				uty: "UTY",
+				tsus: "TS!US",
+			};
+			const parts = state.selectedFranchises.map((f) => names[f] || f);
+			return parts.length ? `All Games (${parts.join(" + ")})` : "All Games";
+		}
+		const found = scopeOptionsForGame().find((o) => o.val === val);
+		if (found) return found.text;
+		return val;
+	}
 
-			if (val === "mix_games") {
-				gameMixModal.style.display = "flex";
-				// sync checkboxes
-				gameMixCheckboxes.forEach((cb) => {
-					cb.checked = state.selectedFranchises.includes(cb.value);
-				});
-				// reset select so it doesn't stay on "Mix Franchises..."
-				mainFilterSelect.value =
-					state.activeRankerList === "all" ? "combined_all" : state.activeRankerList;
-				return;
+	function filterSummaryText() {
+		const parts = [scopeLabel(state.activeRankerList)];
+		if (state.hiddenMode === "include") parts.push("hidden tracks on");
+		if (state.hiddenMode === "only") parts.push("hidden tracks only");
+		if (state.felfebOnly) parts.push("felfeb versions");
+		if (state.minDuration > 0)
+			parts.push(`hide under ${state.minDuration}s`);
+		return "Filter: " + parts.join(" · ");
+	}
+
+	function makeChip(label, action, value, active) {
+		const btn = document.createElement("button");
+		btn.className = "filter-btn" + (active ? " active" : "");
+		btn.textContent = label;
+		btn.dataset.filterAction = action;
+		if (value !== undefined) btn.dataset.filterValue = value;
+		return btn;
+	}
+
+	function buildFilterPanel() {
+		if (!filterPanelBody) return;
+		filterPanelBody.innerHTML = "";
+
+		const section = (title) => {
+			const wrap = document.createElement("div");
+			wrap.className = "filter-panel-section";
+			const head = document.createElement("div");
+			const chips = document.createElement("div");
+			head.className = "filter-panel-title";
+			head.textContent = title;
+			chips.className = "filter-chips";
+			wrap.append(head, chips);
+			filterPanelBody.appendChild(wrap);
+			return chips;
+		};
+
+		const scopeChips = section("Show");
+		scopeOptionsForGame().forEach((opt) => {
+			scopeChips.appendChild(
+				makeChip(opt.text, "scope", opt.val, state.activeRankerList === opt.val),
+			);
+		});
+		if (state.activeRankerList.startsWith("mix_")) {
+			scopeChips.appendChild(
+				makeChip(
+					scopeLabel(state.activeRankerList),
+					"scope",
+					state.activeRankerList,
+					true,
+				),
+			);
+		}
+		if (state.currentGame === "deltarune") {
+			scopeChips.appendChild(makeChip("Mix Chapters...", "mix-chapters"));
+		}
+		if (state.currentGame === "combined") {
+			scopeChips.appendChild(makeChip("Mix Franchises...", "mix-games"));
+			if (state.selectedFranchises.includes("deltarune")) {
+				scopeChips.appendChild(
+					makeChip("Mix DR Chapters...", "mix-dr-chapters"),
+				);
 			}
+		}
 
-			if (val === "mix_chapters") {
-				chapterMixModal.style.display = "flex";
+		const listChips = section("Custom Lists");
+		Object.keys(state.customLists)
+			.sort()
+			.forEach((name) => {
+				listChips.appendChild(
+					makeChip(name, "scope", name, state.activeRankerList === name),
+				);
+			});
+		listChips.appendChild(makeChip("+ New List", "new-list"));
+		if (state.customLists[state.activeRankerList]) {
+			listChips.appendChild(makeChip("Edit List", "edit-list"));
+		}
+
+		const hiddenChips = section("Hidden Tracks");
+		[
+			["off", "Off"],
+			["include", "Include"],
+			["only", "Only"],
+		].forEach(([mode, label]) => {
+			hiddenChips.appendChild(
+				makeChip(label, "hidden", mode, state.hiddenMode === mode),
+			);
+		});
+
+		if (state.currentGame !== "uty" && state.currentGame !== "tsus") {
+			const felfebChips = section("Felfeb");
+			felfebChips.appendChild(
+				makeChip("Felfeb versions", "felfeb", undefined, !!state.felfebOnly),
+			);
+		}
+
+		const lengthChips = section("Song Length");
+		[
+			[0, "Any length"],
+			[10, "Hide under 10s"],
+			[20, "Hide under 20s"],
+			[30, "Hide under 30s"],
+		].forEach(([mins, label]) => {
+			lengthChips.appendChild(
+				makeChip(label, "duration", String(mins), state.minDuration === mins),
+			);
+		});
+
+		const note = document.createElement("div");
+		note.className = "filter-note";
+		note.textContent = "Changes apply right away.";
+		filterPanelBody.appendChild(note);
+	}
+
+	function applyFilterChange() {
+		saveState();
+		cachedCommunityGame = null;
+		cachedCommunitySongs = [];
+		communityDataPromise = null;
+		refreshFilterUI();
+		fetchAndDisplayAllTimeStats();
+		if (myRankingBtn.classList.contains("active")) {
+			displayRankings();
+		} else {
+			displayCommunityRankings();
+		}
+		presentNewPair();
+	}
+
+	function setFilterScope(val) {
+		state.activeRankerList = val;
+		currentChapterFilter = val;
+		applyFilterChange();
+	}
+
+	function refreshFilterUI() {
+		if (filterOpenBtn) {
+			filterOpenBtn.textContent = filterSummaryText();
+		}
+		buildFilterPanel();
+	}
+
+	if (filterPanelBody) {
+		filterPanelBody.addEventListener("click", (e) => {
+			const btn = e.target.closest("[data-filter-action]");
+			if (!btn) return;
+			const action = btn.dataset.filterAction;
+			const value = btn.dataset.filterValue;
+			if (action === "scope") {
+				setFilterScope(value);
+			} else if (action === "hidden") {
+				state.hiddenMode = value;
+				localStorage.setItem(
+					"drSongRankerSecretsUnlocked",
+					value === "off" ? "false" : "true",
+				);
+				checkSecretsGlobal();
+				applyFilterChange();
+			} else if (action === "felfeb") {
+				state.felfebOnly = !state.felfebOnly;
+				applyFilterChange();
+			} else if (action === "duration") {
+				state.minDuration = parseInt(value) || 0;
+				applyFilterChange();
+			} else if (action === "mix-chapters") {
+				filterModal.style.display = "none";
 				mixCheckboxes.forEach((cb) => (cb.checked = false));
-				return;
-			}
-
-			if (val === "mix_dr_chapters") {
 				chapterMixModal.style.display = "flex";
+			} else if (action === "mix-dr-chapters") {
+				filterModal.style.display = "none";
 				mixCheckboxes.forEach((cb) => {
 					cb.checked = state.selectedDRChapters.includes(parseInt(cb.value));
 				});
-				// reset select so it doesn't stay on "Mix DR Chapters..."
-				mainFilterSelect.value = state.activeRankerList;
-				return;
+				chapterMixModal.style.display = "flex";
+			} else if (action === "mix-games") {
+				filterModal.style.display = "none";
+				gameMixCheckboxes.forEach((cb) => {
+					cb.checked = state.selectedFranchises.includes(cb.value);
+				});
+				gameMixModal.style.display = "flex";
+			} else if (action === "new-list") {
+				filterModal.style.display = "none";
+				createCustomList();
+			} else if (action === "edit-list") {
+				filterModal.style.display = "none";
+				showListEditor(state.activeRankerList);
 			}
+		});
+	}
 
-			currentChapterFilter = val;
-			state.activeRankerList = currentChapterFilter;
-			saveState();
-
-			if (editListBtn) {
-				editListBtn.style.display = state.customLists[currentChapterFilter]
-					? "inline-block"
-					: "none";
-			}
-
-			if (myRankingBtn.classList.contains("active")) {
-				displayRankings();
-			} else {
-				displayCommunityRankings();
-			}
-			presentNewPair();
+	if (filterOpenBtn) {
+		filterOpenBtn.addEventListener("click", () => {
+			buildFilterPanel();
+			if (filterModal) filterModal.style.display = "flex";
+		});
+	}
+	if (closeFilterBtn) {
+		closeFilterBtn.addEventListener("click", () => {
+			if (filterModal) filterModal.style.display = "none";
+		});
+	}
+	if (filterModal) {
+		filterModal.addEventListener("click", (e) => {
+			if (e.target === filterModal) filterModal.style.display = "none";
 		});
 	}
 
@@ -3986,7 +4005,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 		saveState();
 		loadState();
-		updateMainFilterOptions();
+		refreshFilterUI();
 		presentNewPair();
 		if (myRankingBtn.classList.contains("active")) displayRankings();
 		else displayCommunityRankings();
@@ -3997,7 +4016,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	});
 
 	// initial filter setup
-	updateMainFilterOptions();
+	refreshFilterUI();
 
 	fetchAndDisplayAllTimeStats();
 
@@ -4056,203 +4075,27 @@ document.addEventListener("DOMContentLoaded", () => {
 				chapterMixModal.style.display = "none";
 				saveState();
 				loadState();
-				updateMainFilterOptions();
+				refreshFilterUI();
 				presentNewPair();
 				if (myRankingBtn.classList.contains("active")) displayRankings();
 				else displayCommunityRankings();
 				return;
 			}
 
-			// deltarune mode: create a temporary mix filter
+			// deltarune mode: the mix becomes the scope
 			const mixKey = `mix_${selected.join("_")}`;
-			const label = `Mixed: Ch ${selected.join(" + ")}`;
-
-			// hack: create temporary option so it shows up without reloading
-			let option = Array.from(mainFilterSelect.options).find(
-				(opt) => opt.value === mixKey,
-			);
-			if (!option) {
-				option = document.createElement("option");
-				option.value = mixKey;
-				option.textContent = label;
-				// insert it after the standard chapters. finding the right spot is a pain.
-				const mixChaptersOpt = mainFilterSelect.querySelector(
-					'option[value="mix_chapters"]',
-				);
-				if (mixChaptersOpt) {
-					mainFilterSelect.insertBefore(option, mixChaptersOpt);
-				} else {
-					mainFilterSelect.appendChild(option);
-				}
-			}
-
-			mainFilterSelect.value = mixKey;
 			chapterMixModal.style.display = "none";
-
-			// trigger the change manually since setting value doesn't fire it
-			mainFilterSelect.dispatchEvent(new Event("change"));
+			setFilterScope(mixKey);
 		});
 	}
 
 	if (cancelMixBtn) {
 		cancelMixBtn.addEventListener("click", () => {
 			chapterMixModal.style.display = "none";
-			// revert to previous or default
-			mainFilterSelect.value = state.activeRankerList;
-			if (mainFilterSelect.value === "mix_chapters") {
-				mainFilterSelect.value = "all"; // fallback
-				state.activeRankerList = "all";
-				presentNewPair(); // refresh just in case
-			}
-			if (mainFilterSelect.value === "mix_dr_chapters") {
-				mainFilterSelect.value = "combined_all";
-				state.activeRankerList = "combined_all";
-				presentNewPair();
-			}
 		});
 	}
 
 	// removed duplicate createListBtn listener
-
-	function populateCustomDropdown() {
-		const select = mainFilterSelect;
-		if (!select) return;
-
-		// use state as source of truth, fallback to current select value if valid
-		const targetVal = state.activeRankerList || select.value || "all";
-		select.innerHTML = "";
-
-		// standard options
-		const standardOptions = [
-			{
-				val: "all",
-				text:
-					state.currentGame === "deltarune"
-						? "All Songs (Original)"
-						: state.currentGame === "undertale_yellow"
-							? "All Songs (UTY)"
-							: "All Songs",
-			},
-		];
-
-		if (state.currentGame === "deltarune") {
-			standardOptions.push(
-				{ val: "1", text: "Chapter 1" },
-				{ val: "2", text: "Chapter 2" },
-				{ val: "3", text: "Chapter 3" },
-				{ val: "4", text: "Chapter 4" },
-				{ val: "mix_chapters", text: "Mix Chapters..." },
-			);
-		} else if (
-			state.currentGame === "undertale_yellow" ||
-			state.currentGame === "uty"
-		) {
-			standardOptions.push(
-				{ val: "ruins", text: "Ruins (UTY)" },
-				{ val: "snowdin", text: "Snowdin (UTY)" },
-				{ val: "dunes", text: "Dunes (UTY)" },
-				{ val: "wild_east", text: "Wild East (UTY)" },
-				{ val: "steamworks", text: "Steamworks (UTY)" },
-				{ val: "new_home", text: "New Home (UTY)" },
-				// genocide section removed after complaints
-			);
-		} else if (state.currentGame === "combined") {
-			// keep it simple. just all songs.
-			if (state.selectedFranchises.includes("deltarune")) {
-				standardOptions.push({
-					val: "mix_dr_chapters",
-					text: "Mix DR Chapters...",
-				});
-			}
-		} else {
-			standardOptions.push(
-				{ val: "1", text: "Ruins" },
-				{ val: "2", text: "Snowdin" },
-				{ val: "3", text: "Waterfall" },
-				{ val: "4", text: "Hotland / CORE" },
-				{ val: "5", text: "New Home / End" },
-			);
-		}
-
-		// add secret options if unlocked (mostly for DR)
-		if (state.secretsUnlocked) {
-			standardOptions.splice(1, 0, {
-				val: "all_plus",
-				text: "All Songs + Hidden",
-			});
-			standardOptions.push({ val: "hidden", text: "Hidden Tracks" });
-		}
-
-		// felfeb filter. uty doesn't have any so skip it.
-		if (state.currentGame !== "undertale_yellow" && state.currentGame !== "uty") {
-			standardOptions.push({ val: "felfeb", text: "Felfeb Songs" });
-		}
-
-		standardOptions.forEach((opt) => {
-			const el = document.createElement("option");
-			el.value = opt.val;
-			el.textContent = opt.text;
-			if (opt.val === "mix_chapters" || opt.val === "mix_dr_chapters") {
-				el.style.color = "var(--accent-color)";
-				el.style.fontWeight = "bold";
-			}
-			select.appendChild(el);
-		});
-
-		// check if we have an active mix that isnt in standard options.
-		if (targetVal.startsWith("mix_") && targetVal !== "mix_chapters") {
-			const chapters = targetVal.replace("mix_", "").split("_");
-			const label = `Mixed: Ch ${chapters.join(" + ")}`;
-
-			const option = document.createElement("option");
-			option.value = targetVal;
-			option.textContent = label;
-
-			// force insert it
-			const mixChaptersOpt = select.querySelector('option[value="mix_chapters"]');
-			if (mixChaptersOpt) {
-				select.insertBefore(option, mixChaptersOpt);
-			} else {
-				select.appendChild(option);
-			}
-		}
-
-		// duration filters
-		const durationGroup = document.createElement("optgroup");
-		durationGroup.label = "Filter by Length";
-		durationGroup.innerHTML = `
-            <option value="duration_30">Hide songs < 30s</option>
-            <option value="duration_20">Hide songs < 20s</option>
-            <option value="duration_10">Hide songs < 10s</option>
-        `;
-		select.appendChild(durationGroup);
-
-		// custom lists optgroup
-		const listNames = Object.keys(state.customLists || {});
-		if (listNames.length > 0) {
-			const optgroup = document.createElement("optgroup");
-			optgroup.label = "Custom Lists";
-			optgroup.id = "custom-lists-optgroup";
-
-			listNames.sort().forEach((name) => {
-				const option = document.createElement("option");
-				option.value = name;
-				option.textContent = name;
-				optgroup.appendChild(option);
-			});
-			select.appendChild(optgroup);
-		}
-
-		// restore selection
-		select.value = targetVal;
-
-		// if the target value is invalid (not in options), fallback to all
-		if (select.value !== targetVal) {
-			select.value = "all";
-			// optional: update state?
-			// state.activeRankerList = 'all';
-		}
-	}
 
 	// section colors mirror the stats page section charts. don't drift from them.
 	const SECTION_COLORS = {
@@ -4909,17 +4752,14 @@ document.addEventListener("DOMContentLoaded", () => {
 		preventDuplicatesToggle.checked = state.preventDuplicates;
 	if (showGlobalDiffToggle) showGlobalDiffToggle.checked = state.showGlobalDiff;
 	checkSecretsGlobal();
-	// populateCustomDropdown is already called inside loadState.
-	// just make sure the select value is synced one last time.
-	updateMainFilterOptions();
-	if (mainFilterSelect) mainFilterSelect.value = state.activeRankerList;
+	refreshFilterUI();
 	updateApp();
 
 	// refresh on bfcache restore
 	window.addEventListener("pageshow", (e) => {
 		if (e.persisted) {
 			checkSecretsGlobal();
-			populateCustomDropdown();
+			refreshFilterUI();
 			updateApp();
 		}
 	});

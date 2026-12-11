@@ -892,6 +892,30 @@ button:active {
 	background: #000;
 }
 
+.filter-panel-section {
+	margin-bottom: 16px;
+}
+
+.filter-panel-title {
+	font-size: 0.75em;
+	color: #888;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin-bottom: 6px;
+}
+
+.filter-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.filter-note {
+	font-size: 0.78em;
+	color: #666;
+	margin-top: 6px;
+}
+
 #main-filter-select {
 	appearance: none;
 	-webkit-appearance: none;
